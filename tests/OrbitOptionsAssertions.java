@@ -12,6 +12,30 @@ public final class OrbitOptionsAssertions {
     verifiesCameraMotionRates();
     verifiesRandomAndFallbackSelections();
     verifiesSettingsProviderValidation();
+    java.util.Random appearanceRandom = new java.util.Random(19);
+    for (String[] row : SettingsValues.APPEARANCE) {
+      check(
+          SettingsValues.appearance(row[0], null, false, appearanceRandom)
+              == java.util.Arrays.asList(row).subList(3, row.length).indexOf(row[2]),
+          "appearance fallback");
+      for (int i = 3; i < row.length; i++) {
+        check(SettingsValues.isSupported(row[0], row[i]), "appearance provider value");
+        check(
+            SettingsValues.appearance(row[0], row[i], false, appearanceRandom) == i - 3,
+            "appearance preserves choice");
+      }
+      check(SettingsValues.isSupported(row[0], "random"), "random appearance accepted");
+      check(!SettingsValues.isSupported(row[0], "invalid"), "invalid appearance rejected");
+      for (int i = 0; i < 20; i++) {
+        int pick = SettingsValues.appearance(row[0], "random", i % 2 == 0, appearanceRandom);
+        check(pick >= 0 && pick < row.length - 3, "random appearance bounded");
+      }
+    }
+    try {
+      SettingsValues.appearance("invalid", "invalid", false, appearanceRandom);
+      throw new AssertionError("Unknown appearance accepted");
+    } catch (IllegalArgumentException expected) {
+    }
     OrbitalGeometryAssertions.main(new String[0]);
     System.out.println("Earthbound Orbit settings tests passed.");
   }

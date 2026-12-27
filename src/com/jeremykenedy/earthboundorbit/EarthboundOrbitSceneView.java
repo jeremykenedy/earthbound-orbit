@@ -22,7 +22,6 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
   private static final int LONGITUDE_SEGMENTS = 96;
   private static final int MAX_STARS = 950;
   private static final float EARTH_RADIUS = 1f;
-  private static final float[] LIGHT_DIRECTION = {-0.45f, 0.32f, 0.84f};
   private static final String EARTH_VERTEX_SHADER =
       "attribute vec3 aPosition;"
           + "attribute vec2 aTexCoord;"
@@ -36,26 +35,41 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
           + "vTexCoord=aTexCoord;gl_Position=uMvp*vec4(aPosition,1.0);} ";
   private static final String EARTH_FRAGMENT_SHADER =
       "precision mediump float;"
-          + "uniform sampler2D uTexture;uniform vec3 uLight;uniform float uAtmosphere;"
+          + "uniform sampler2D uTexture;uniform vec3 uLight;uniform vec3 uCamera;"
+          + "uniform float uAtmosphere;uniform float uExposure;"
           + "varying vec2 vTexCoord;varying vec3 vNormal;varying vec3 vPosition;"
-          + "void main(){vec3 normal=normalize(vNormal);vec3 viewDir=normalize(-vPosition);"
-          + "float lightAmount=dot(normal,normalize(uLight));"
-          + "vec3 color=texture2D(uTexture,vTexCoord).rgb;"
-          + "color=pow(max(color,vec3(0.0)),vec3(1.12));"
-          + "float daylight=0.05+0.95*smoothstep(-0.16,0.26,lightAmount);"
-          + "float night=1.0-smoothstep(-0.20,0.04,lightAmount);"
-          + "vec3 nightTint=color*vec3(0.025,0.045,0.09);"
-          + "color=mix(nightTint,color,daylight);"
-          + "float rim=pow(1.0-max(dot(normal,viewDir),0.0),2.6);"
-          + "color+=vec3(0.10,0.30,0.70)*rim*uAtmosphere*0.85;"
-          + "color+=vec3(0.02,0.05,0.12)*night;"
-          + "gl_FragColor=vec4(color,1.0);} ";
+          + "void main(){vec3 n=normalize(vNormal);vec3 v=normalize(uCamera-vPosition);"
+          + "vec3 l=normalize(uLight);float nl=dot(n,l);"
+          + "vec3 tex=texture2D(uTexture,vTexCoord).rgb;"
+          + "vec3 base=pow(tex,vec3(2.2));"
+          + "float light=smoothstep(-.065,.09,nl);"
+          + "float ocean=smoothstep(.04,.18,tex.b-max(tex.r,tex.g));"
+          + "float highlight=pow(max(dot(n,normalize(l+v)),0.),86.0)*ocean;"
+          + "vec3 color=base*(.012+max(nl,0.)*1.32)*light+base*.008;"
+          + "color+=vec3(.86,.9,1.)*highlight*.5*light;"
+          + "float rim=pow(1.-max(dot(n,v),0.),3.3);"
+          + "color+=mix(vec3(.015,.09,.34),vec3(.28,.38,.49),light)"
+          + "*rim*uAtmosphere*smoothstep(-.3,.5,nl);"
+          + "color=vec3(1.)-exp(-color*uExposure);"
+          + "gl_FragColor=vec4(pow(max(color,vec3(0.)),vec3(.454545)),1.);} ";
+  private static final String CLOUD_FRAGMENT_SHADER =
+      "precision mediump float;uniform sampler2D uTexture;uniform vec3 uLight;"
+          + "uniform vec3 uCamera;uniform float uClouds;uniform float uCloudTime;"
+          + "varying vec2 vTexCoord;varying vec3 vNormal;varying vec3 vPosition;"
+          + "void main(){vec2 uv=vec2(fract(vTexCoord.x+uCloudTime),vTexCoord.y);"
+          + "vec3 map=texture2D(uTexture,uv).rgb;"
+          + "float white=min(map.r,min(map.g,map.b));"
+          + "float mask=smoothstep(.46,.86,white)*(1.-smoothstep(.88,1.,abs(vTexCoord.y*2.-1.)));"
+          + "float sun=max(dot(normalize(vNormal),normalize(uLight)),0.);"
+          + "vec3 light=mix(vec3(.04,.1,.2),vec3(.93,.97,1.),sqrt(sun));"
+          + "gl_FragColor=vec4(light,mask*uClouds);}";
   private static final String ATMOSPHERE_FRAGMENT_SHADER =
-      "precision mediump float;uniform float uStrength;"
-          + "varying vec3 vNormal;varying vec3 vPosition;"
-          + "void main(){vec3 n=normalize(vNormal);vec3 v=normalize(-vPosition);"
-          + "float rim=pow(1.0-max(dot(n,v),0.0),3.2);"
-          + "gl_FragColor=vec4(0.12,0.52,1.0,rim*uStrength*0.7);} ";
+      "precision mediump float;uniform float uStrength;uniform vec3 uCamera;uniform vec3"
+          + " uLight;varying vec3 vNormal;varying vec3 vPosition;void main(){vec3"
+          + " n=normalize(vNormal);vec3 v=normalize(uCamera-vPosition);float"
+          + " rim=pow(1.0-max(dot(n,v),0.0),3.2);float"
+          + " sun=smoothstep(-.3,.65,dot(n,normalize(uLight)));gl_FragColor=vec4(mix(vec3(.12,.32,.8),vec3(.22,.56,1.),sun),rim*uStrength*sun*.6);}"
+          + " ";
   private static final String ATMOSPHERE_VERTEX_SHADER =
       "attribute vec3 aPosition;uniform mat4 uMvp;uniform mat4 uModel;"
           + "varying vec3 vNormal;varying vec3 vPosition;"
@@ -74,6 +88,22 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
           + "gl_FragColor=vec4(vec3(0.68,0.80,1.0),edge*vAlpha);} ";
 
   private final OrbitOptions options;
+  private final float cloudAmount, cloudSpeed, exposure, distance;
+  private final float[] sun = new float[3];
+  private final int frameInterval;
+  private final android.os.Handler frames =
+      new android.os.Handler(android.os.Looper.getMainLooper());
+  private final Runnable tick =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (!running) return;
+          requestRender();
+          frames.postDelayed(this, frameInterval);
+        }
+      };
+  private int cloudProgram;
+
   private final FloatBuffer sphereVertices;
   private final FloatBuffer starVertices;
   private final ShortBuffer sphereIndices;
@@ -122,6 +152,22 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
             preferences.getString("camera", "orbit"),
             preferences.getBoolean("randomize_all", false),
             new Random(System.currentTimeMillis()));
+    Random appearanceRandom = new Random();
+    boolean randomize = preferences.getBoolean("randomize_all", false);
+    int[] appearance = new int[SettingsValues.APPEARANCE.length];
+    for (int i = 0; i < appearance.length; i++) {
+      String[] row = SettingsValues.APPEARANCE[i];
+      appearance[i] =
+          SettingsValues.appearance(
+              row[0], preferences.getString(row[0], row[2]), randomize, appearanceRandom);
+    }
+    cloudAmount = new float[] {0f, .25f, .55f, .92f}[appearance[0]];
+    cloudSpeed = new float[] {.0002f, .00065f, .0016f}[appearance[1]];
+    float[][] lights = {{-.65f, .28f, .72f}, {-.93f, .16f, .12f}, {-.94f, .08f, -.38f}};
+    System.arraycopy(lights[appearance[2]], 0, sun, 0, 3);
+    distance = new float[] {1.28f, 1f, .81f}[appearance[3]];
+    exposure = new float[] {.8f, 1.18f, 1.65f}[appearance[4]];
+    frameInterval = new int[] {66, 33, 16}[appearance[5]];
     sphereVertices =
         directFloatBuffer(
             OrbitalGeometry.createSphereVertices(LATITUDE_SEGMENTS, LONGITUDE_SEGMENTS));
@@ -138,13 +184,14 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
   }
 
   void start() {
+    if (running) return;
     running = true;
-    setRenderMode(RENDERMODE_CONTINUOUSLY);
+    frames.post(tick);
   }
 
   void stop() {
     running = false;
-    setRenderMode(RENDERMODE_WHEN_DIRTY);
+    frames.removeCallbacks(tick);
   }
 
   @Override
@@ -156,6 +203,7 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
     earthProgram = createProgram(EARTH_VERTEX_SHADER, EARTH_FRAGMENT_SHADER);
     atmosphereProgram = createProgram(ATMOSPHERE_VERTEX_SHADER, ATMOSPHERE_FRAGMENT_SHADER);
     starProgram = createProgram(STAR_VERTEX_SHADER, STAR_FRAGMENT_SHADER);
+    cloudProgram = createProgram(EARTH_VERTEX_SHADER, CLOUD_FRAGMENT_SHADER);
     cacheLocations();
     earthTexture = loadEarthTexture();
   }
@@ -175,6 +223,7 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
     float time = (System.nanoTime() - startedAt) / 1_000_000_000f;
     drawStars(time);
     drawEarth(time);
+    if (cloudAmount > 0f) drawClouds(time);
     if (options.atmosphereStrength > 0f) drawAtmosphere();
   }
 
@@ -214,12 +263,35 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
     GLES20.glUseProgram(earthProgram);
     GLES20.glUniformMatrix4fv(earthMvp, 1, false, mvp, 0);
     GLES20.glUniformMatrix4fv(earthModelUniform, 1, false, model, 0);
-    GLES20.glUniform3f(earthLight, LIGHT_DIRECTION[0], LIGHT_DIRECTION[1], LIGHT_DIRECTION[2]);
+    GLES20.glUniform3f(earthLight, sun[0], sun[1], sun[2]);
     GLES20.glUniform1f(earthAtmosphere, options.atmosphereStrength);
+    GLES20.glUniform3fv(GLES20.glGetUniformLocation(earthProgram, "uCamera"), 1, cameraPosition, 0);
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(earthProgram, "uExposure"), exposure);
     GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
     GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, earthTexture);
     GLES20.glUniform1i(earthSampler, 0);
     drawMesh(earthProgram);
+  }
+
+  private void drawClouds(float time) {
+    System.arraycopy(model, 0, atmosphereModel, 0, 16);
+    Matrix.scaleM(atmosphereModel, 0, 1.007f, 1.007f, 1.007f);
+    Matrix.multiplyMM(mvp, 0, view, 0, atmosphereModel, 0);
+    GLES20.glUseProgram(cloudProgram);
+    GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(cloudProgram, "uMvp"), 1, false, mvp, 0);
+    GLES20.glUniformMatrix4fv(
+        GLES20.glGetUniformLocation(cloudProgram, "uModel"), 1, false, atmosphereModel, 0);
+    GLES20.glUniform3fv(GLES20.glGetUniformLocation(cloudProgram, "uCamera"), 1, cameraPosition, 0);
+    GLES20.glUniform3fv(GLES20.glGetUniformLocation(cloudProgram, "uLight"), 1, sun, 0);
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(cloudProgram, "uClouds"), cloudAmount);
+    GLES20.glUniform1f(GLES20.glGetUniformLocation(cloudProgram, "uCloudTime"), time * cloudSpeed);
+    GLES20.glUniform1i(GLES20.glGetUniformLocation(cloudProgram, "uTexture"), 0);
+    GLES20.glEnable(GLES20.GL_BLEND);
+    GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+    GLES20.glDepthMask(false);
+    drawMesh(cloudProgram);
+    GLES20.glDepthMask(true);
+    GLES20.glDisable(GLES20.GL_BLEND);
   }
 
   private void drawAtmosphere() {
@@ -230,6 +302,9 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
     GLES20.glUniformMatrix4fv(atmosphereMvp, 1, false, mvp, 0);
     GLES20.glUniformMatrix4fv(atmosphereModelUniform, 1, false, atmosphereModel, 0);
     GLES20.glUniform1f(atmosphereStrength, options.atmosphereStrength);
+    GLES20.glUniform3fv(
+        GLES20.glGetUniformLocation(atmosphereProgram, "uCamera"), 1, cameraPosition, 0);
+    GLES20.glUniform3fv(GLES20.glGetUniformLocation(atmosphereProgram, "uLight"), 1, sun, 0);
     GLES20.glEnable(GLES20.GL_BLEND);
     GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE);
     GLES20.glDepthMask(false);
@@ -241,6 +316,7 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
   private float[] cameraView(float time) {
     float phase = time * options.cameraOrbitSpeed;
     OrbitalGeometry.fillCameraPosition(phase, cameraPosition);
+    cameraPosition[2] *= distance;
     Matrix.setLookAtM(
         camera, 0, cameraPosition[0], cameraPosition[1], cameraPosition[2], 0f, 0f, 0f, 0f, 1f, 0f);
     return camera;
@@ -248,11 +324,11 @@ final class EarthboundOrbitSceneView extends GLSurfaceView implements GLSurfaceV
 
   private void drawMesh(int program) {
     sphereVertices.position(0);
-    int position = program == earthProgram ? earthPosition : atmospherePosition;
+    int position = GLES20.glGetAttribLocation(program, "aPosition");
     GLES20.glEnableVertexAttribArray(position);
     GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 20, sphereVertices);
     sphereVertices.position(3);
-    int texCoord = program == earthProgram ? earthTexCoord : -1;
+    int texCoord = GLES20.glGetAttribLocation(program, "aTexCoord");
     if (texCoord >= 0) {
       GLES20.glEnableVertexAttribArray(texCoord);
       GLES20.glVertexAttribPointer(texCoord, 2, GLES20.GL_FLOAT, false, 20, sphereVertices);

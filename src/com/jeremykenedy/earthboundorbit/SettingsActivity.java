@@ -70,6 +70,15 @@ public final class SettingsActivity extends Activity {
         new String[] {"steady", "drift", "orbit", "random"},
         new String[] {"Steady", "Gentle drift", "Slow orbit", "Random"},
         "orbit");
+    for (String[] row : SettingsValues.APPEARANCE) {
+      String[] values = new String[row.length - 2];
+      System.arraycopy(row, 3, values, 0, row.length - 3);
+      values[values.length - 1] = "random";
+      String[] labels = new String[values.length];
+      for (int i = 0; i < values.length; i++)
+        labels[i] = values[i].substring(0, 1).toUpperCase() + values[i].substring(1);
+      addChoice(content, row[1], row[0], values, labels, row[2]);
+    }
     CheckBox randomize = new CheckBox(this);
     randomize.setText("Randomize all settings each time the screensaver starts");
     randomize.setTextSize(18);

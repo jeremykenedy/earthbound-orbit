@@ -76,6 +76,12 @@ public final class SettingsProvider extends ContentProvider {
         new Object[] {
           "randomize_all", "Randomize settings each start", "boolean", "false", "true|false", false
         });
+    for (String[] row : SettingsValues.APPEARANCE) {
+      StringBuilder choices = new StringBuilder();
+      for (int i = 3; i < row.length; i++) choices.append(row[i]).append('|');
+      choices.append("random");
+      cursor.addRow(new Object[] {row[0], row[1], "choice", row[2], choices.toString(), true});
+    }
     return cursor;
   }
 
@@ -90,6 +96,9 @@ public final class SettingsProvider extends ContentProvider {
         new Object[] {
           "randomize_all", Boolean.toString(preferences.getBoolean("randomize_all", false))
         });
+    for (String[] row : SettingsValues.APPEARANCE) {
+      cursor.addRow(new Object[] {row[0], preferences.getString(row[0], row[2])});
+    }
     return cursor;
   }
 
