@@ -28,3 +28,13 @@ The schema cursor has `key`, `title`, `type`, `default`, `choices`, and `randomA
 These app-specific controls are available through this activity and provider. The Fire TV UI's screensaver picker selects installed dreams but does not currently expose a generic settings editor.
 
 Cloud detail comes from the bundled Earth photograph and moves on a separate sphere. The original photograph also contains clouds. The additional layer provides visible independent motion without a network connection. Sunlight and atmosphere use the camera position and a spherical normal, including an ocean highlight near the sun reflection.
+
+## Current screenshots
+
+These are direct 1.1.0 captures from Google TV API 34 at 1920 by 1080. The second preview was captured 1.2 seconds later.
+
+<table><tr>
+<td><img src="../art/screenshots/preview-v1.1.0-google-tv-api34.png" alt="Earthbound Orbit preview"><br>Preview</td>
+<td><img src="../art/screenshots/later-v1.1.0-google-tv-api34.png" alt="The animated scene 1.2 seconds later"><br>Later frame</td>
+<td><img src="../art/screenshots/settings-v1.1.0-google-tv-api34.png" alt="Earthbound Orbit settings on Google TV"><br>Settings</td>
+</tr></table>

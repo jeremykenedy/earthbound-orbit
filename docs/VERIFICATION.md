@@ -1,5 +1,20 @@
 # Device verification
 
+## Version 1.1.0
+
+The signed version 1.1.0 (code 2) installed on a Google TV API 34 emulator. The preview and settings screens rendered at 1920 by 1080. Two preview frames captured 1.2 seconds apart show changed pixels, consistent with the scene animation. The [configuration gallery](CONFIGURATION.md#current-screenshots) contains these exact captures. The current bundled thumbnail is the first captured preview.
+
+| Capture | SHA-256 |
+| --- | --- |
+| [Preview](../art/screenshots/preview-v1.1.0-google-tv-api34.png) | `155ea940f7c642ebae3b31c054c71875ba2d4d4f63e24a97da8da0cd8804cbfa` |
+| [Later](../art/screenshots/later-v1.1.0-google-tv-api34.png) | `ad87dcea74076116909511591a2816cedfd6db0af5c94c439518290fdb241aa8` |
+| [Settings](../art/screenshots/settings-v1.1.0-google-tv-api34.png) | `1e0ba451f772118257cd67924b92c0513de2c623387620e40f14ffd42d66d061` |
+
+Host settings coverage and installer coverage gates pass. This check does not measure frame pacing, sustained performance or thermal behavior. Physical TV results for 1.1.0 remain pending.
+
+## Earlier 1.0.0 evidence
+
+
 ## Emulator checks
 
 | Device | OS/API | Resolution | Verified |

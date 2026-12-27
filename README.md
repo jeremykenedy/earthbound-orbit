@@ -47,12 +47,12 @@ The screensaver has no `INTERNET` permission and makes no network requests. It c
 
 ## Features
 
-- A textured Earth rotates continuously beneath an illuminated atmosphere.
-- Stars drift gently in the background while the camera can remain steady, drift, or orbit.
-- Set star density, Earth rotation speed, atmosphere strength, and camera movement independently.
-- Choose Random for any setting or randomize all choices at each screensaver start.
-- Open a remote-friendly settings page and full-screen preview from the TV launcher.
-- The renderer uses OpenGL ES 2.0 and a bundled NASA Earth texture. It has no video decoder or runtime dependency.
+| Feature | What you can do | Guide |
+| --- | --- | --- |
+| Earth and atmosphere | Watch textured Earth with sunlight, ocean highlights and a moving cloud layer. | [Scene controls](docs/CONFIGURATION.md) |
+| Camera and clouds | Choose framing, camera movement, cloud amount and cloud speed. | [Appearance](docs/CONFIGURATION.md) |
+| Performance | Set frame rate and exposure for your TV. | [Settings](docs/CONFIGURATION.md) |
+| Random choices | Randomize individual controls or the next scene. | [Configuration](docs/CONFIGURATION.md) |
 
 ## Requirements
 
@@ -105,18 +105,15 @@ Earthbound Orbit stores its settings locally. Each choice supports Random, and g
 
 ## Screenshots
 
-<p align="center">
-    <img src="docs/screenshots/earthbound-orbit-preview.png" alt="Animated Earth with blue atmosphere and stars in orbit" width="49%">
-    <img src="docs/screenshots/settings-android-tv.png" alt="Earthbound Orbit settings on an Android TV emulator" width="49%">
-</p>
+[![Earthbound Orbit 1.1.0 rendered on Google TV API 34](art/screenshots/preview-v1.1.0-google-tv-api34.png)](docs/CONFIGURATION.md#current-screenshots)
 
-These are direct captures from the running app. The device and settings are listed in [verification](docs/VERIFICATION.md).
+See the [preview, later frame and settings](docs/CONFIGURATION.md#current-screenshots) captured from the running app.
 
 ## Device verification
 
 | Platform | Result |
 |---|---|
-| Android TV emulator | Preview animation, settings screen, and settings provider verified on Android 12/API 31 at 1920x1080. DreamService idle activation was not available in the emulator image. Details are in [verification](docs/VERIFICATION.md). |
+| Google TV API 34 emulator | Version 1.1.0 preview and settings rendered at 1920 by 1080, with animation visible across two captures. Details are in [verification](docs/VERIFICATION.md). |
 | Physical Fire TV | Not tested. We are looking for a Fire TV owner to test installation, selection, idle activation, and remote settings. Please report model, Fire OS/API, resolution, and results in the [issue tracker](https://github.com/jeremykenedy/earthbound-orbit/issues). |
 | Physical Android TV | Not tested. We are looking for an Android TV owner to test installation, selection, idle activation, and remote settings. Please report model, Android version/API, resolution, and results in the [issue tracker](https://github.com/jeremykenedy/earthbound-orbit/issues). |
 | Physical Google TV | Not tested. We are looking for a Google TV owner to test installation, selection, idle activation, and remote settings. Please report model, Android version/API, resolution, and results in the [issue tracker](https://github.com/jeremykenedy/earthbound-orbit/issues). |
@@ -145,11 +142,12 @@ Host tests verify setting resolution and provider validation with 100% line and 
 - [CI](docs/CI.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
 - [Release process](docs/RELEASING.md)
-- [Release notes](docs/releases/v1.0.0.md)
+- [Release notes](docs/releases/v1.1.0.md)
+- [Initial release notes](docs/releases/v1.0.0.md)
 
 ## Release notes
 
-See [Earthbound Orbit 1.0.0](docs/releases/v1.0.0.md) for the initial stable release.
+See [Earthbound Orbit 1.1.0](docs/releases/v1.1.0.md) for the lighting changes and new appearance controls.
 
 ## License
 
